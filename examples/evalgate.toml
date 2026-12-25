@@ -1,0 +1,18 @@
+alpha = 0.05
+margin = 0.02
+seed = 0
+slices = ["topic"]
+
+[[metrics]]
+name = "correct"
+type = "binary"
+
+[[metrics]]
+name = "quality"
+margin = 0.03
+
+[[metrics]]
+name = "latency_s"
+higher_is_better = false
+margin = 0.1
+gate = false
