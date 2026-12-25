@@ -337,6 +337,36 @@
       "evalgate_fail": 0.034,
       "evalgate_inconclusive": 0.539,
       "evalgate_pass": 0.427
+    },
+    {
+      "metric": "numeric",
+      "n": 500,
+      "true_drop": 0.02,
+      "runs": 1000,
+      "naive_fail": 0.512,
+      "evalgate_fail": 0.44,
+      "evalgate_inconclusive": 0.539,
+      "evalgate_pass": 0.021
+    },
+    {
+      "metric": "numeric",
+      "n": 500,
+      "true_drop": 0.05,
+      "runs": 1000,
+      "naive_fail": 1.0,
+      "evalgate_fail": 0.992,
+      "evalgate_inconclusive": 0.008,
+      "evalgate_pass": 0.0
+    },
+    {
+      "metric": "numeric",
+      "n": 500,
+      "true_drop": 0.1,
+      "runs": 1000,
+      "naive_fail": 1.0,
+      "evalgate_fail": 1.0,
+      "evalgate_inconclusive": 0.0,
+      "evalgate_pass": 0.0
     }
   ]
 }

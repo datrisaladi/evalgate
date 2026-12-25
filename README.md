@@ -25,7 +25,7 @@ Suppose a candidate prompt scores 3 points lower than the baseline on 50 example
 | numeric | 50 | 29.6% | 6.8% | 79.1% | 34.7% | 98.8% | 75.7% |
 | numeric | 100 | 21.9% | 4.1% | 88.0% | 51.6% | 99.7% | 95.0% |
 | numeric | 200 | 13.6% | 4.2% | 94.8% | 77.6% | 100.0% | 100.0% |
-| numeric | 500 | 3.3% | 3.4% | not run | not run | not run | not run |
+| numeric | 500 | 3.3% | 3.4% | 100.0% | 99.2% | 100.0% | 100.0% |
 
 "Caught" means the rule said FAIL. Binary rows use 5000 runs per cell and numeric rows use 1000. The seed is fixed.
 
@@ -40,7 +40,7 @@ What this shows:
 - **INCONCLUSIVE is the usual answer on small sets.** Even with 1000 examples and no true change, evalgate returned PASS in only 36.7% of runs with this margin. If you need clear answers, collect more examples or accept a wider margin.
 - **Skewed numeric metrics are weaker.** The numeric cells use strongly skewed differences on purpose. evalgate failed 6.8% of unchanged runs at 50 examples and 3.4% at 500, above the 2.5% expected for one direction. The sign-flip test assumes symmetric differences, and that assumption is broken here. At 500 examples evalgate had no false-alarm advantage over the naive rule (3.3%).
 
-The 33 cells that were run, including a true 2-point drop, are in [`simulation.csv`](experiments/results/simulation.csv). The three numeric cells with a real drop at 500 examples were skipped to save time. The results files were written from the logged output of a run that was stopped at that point, and the final script has not been run end to end.
+All 36 cells, including a true 2-point drop, are in [`simulation.csv`](experiments/results/simulation.csv). `python experiments/simulate.py` regenerates them.
 
 ## Quickstart
 

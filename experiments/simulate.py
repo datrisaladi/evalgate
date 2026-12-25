@@ -9,9 +9,10 @@ import csv
 import json
 import os
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-os.environ.setdefault("OMP_NUM_THREADS", "2")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import numpy as np
 
@@ -25,8 +26,6 @@ DROPS = [0.0, 0.02, 0.05, 0.10]
 FLIP = 0.075          # P(wrong -> right) in every cell; P(right -> wrong) = FLIP + drop
 NUMERIC_SD = 0.25     # sd of per-example score differences
 RESAMPLES = 2000
-# Not run, to keep the runtime down.
-SKIP = {("numeric", 500, 0.02), ("numeric", 500, 0.05), ("numeric", 500, 0.10)}
 OUT = Path(__file__).parent / "results"
 
 
@@ -44,27 +43,29 @@ def numeric_run(rng, n, drop):
     return d.mean(), low, permutation_test(d, RESAMPLES, rng)
 
 
+def run_cell(cell):
+    k, kind, n, j, drop = cell
+    run, r = {"binary": binary_run, "numeric": numeric_run}[kind], RUNS[kind]
+    start = time.time()
+    rng = np.random.default_rng([SEED, k, n, j])
+    counts = {"PASS": 0, "FAIL": 0, "INCONCLUSIVE": 0}
+    naive = 0
+    for _ in range(r):
+        diff, low, p = run(rng, n, drop)
+        counts[decide(diff, low, p, MARGIN, ALPHA, n, 20)] += 1
+        naive += int(diff < -MARGIN - 1e-12)
+    print(kind, n, drop, f"{time.time() - start:.1f}s", flush=True)
+    return {"metric": kind, "n": n, "true_drop": drop, "runs": r,
+            "naive_fail": naive / r, "evalgate_fail": counts["FAIL"] / r,
+            "evalgate_inconclusive": counts["INCONCLUSIVE"] / r,
+            "evalgate_pass": counts["PASS"] / r}
+
+
 def main():
-    rows = []
-    for k, (kind, run) in enumerate((("binary", binary_run), ("numeric", numeric_run))):
-        for n in SIZES[kind]:
-            for j, drop in enumerate(DROPS):
-                if (kind, n, drop) in SKIP:
-                    continue
-                start = time.time()
-                rng = np.random.default_rng([SEED, k, n, j])
-                counts = {"PASS": 0, "FAIL": 0, "INCONCLUSIVE": 0}
-                naive = 0
-                for _ in range(RUNS[kind]):
-                    diff, low, p = run(rng, n, drop)
-                    counts[decide(diff, low, p, MARGIN, ALPHA, n, 20)] += 1
-                    naive += int(diff < -MARGIN - 1e-12)
-                r = RUNS[kind]
-                rows.append({"metric": kind, "n": n, "true_drop": drop, "runs": r,
-                             "naive_fail": naive / r, "evalgate_fail": counts["FAIL"] / r,
-                             "evalgate_inconclusive": counts["INCONCLUSIVE"] / r,
-                             "evalgate_pass": counts["PASS"] / r})
-                print(rows[-1], f"{time.time() - start:.1f}s", flush=True)
+    cells = [(k, kind, n, j, drop) for k, kind in enumerate(("binary", "numeric"))
+             for n in SIZES[kind] for j, drop in enumerate(DROPS)]
+    with ProcessPoolExecutor(3) as pool:  # cells are independently seeded, so order is irrelevant
+        rows = list(pool.map(run_cell, cells))
     save(rows)
     plot(rows)
 
