@@ -136,7 +136,12 @@ flowchart TD
 - The percentile bootstrap can be too narrow on small or skewed samples, so treat numeric results on skewed metrics with care. If a numeric metric is identical on every example, the interval has zero width and evalgate returns PASS from `min_examples` (default 20) upwards.
 - Examples are assumed independent. Near-duplicate prompts make the results look more certain than they are.
 - evalgate cannot tell whether your metric or LLM judge is any good. It only measures whether the score moved.
-- Slice results are informational and never change the verdict.
+- Slices are informational by default. Use `--slice language --gate-slices` or set
+  `slices = ["language"]` and `gate_slices = true` at the top of the config to require
+  every observed language to pass. Choose the groups before examining results.
+  All gated metrics and their gated groups share one Holm correction for failures.
+  Groups below `min_examples` cannot pass. Missing labels are an input error.
+  Only groups in the input are tested. A language absent from both files is invisible.
 - Re-running until you get a PASS defeats the error rates.
 
 ## Development

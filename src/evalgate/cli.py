@@ -40,6 +40,8 @@ def _parser():
     c.add_argument("--margin", type=float, help="largest acceptable regression")
     c.add_argument("--seed", type=int)
     c.add_argument("--slice", action="append", dest="slices", metavar="NAME")
+    c.add_argument("--gate-slices", action="store_true", default=None,
+                   help="require every selected slice of each gated metric to pass")
     c.add_argument("--markdown", metavar="PATH")
     c.add_argument("--json", metavar="PATH")
     c.add_argument("--html", metavar="PATH")
@@ -68,7 +70,7 @@ def _write(path, text):
 
 def _compare(args) -> int:
     cfg = load_config(args.config)
-    for name in ("alpha", "margin", "seed", "slices"):
+    for name in ("alpha", "margin", "seed", "slices", "gate_slices"):
         if getattr(args, name) is not None:
             setattr(cfg, name, getattr(args, name))
     result = compare(load_results(args.baseline), load_results(args.candidate), cfg)

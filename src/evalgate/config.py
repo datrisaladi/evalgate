@@ -27,6 +27,7 @@ class Config:
     min_examples: int = 20
     slices: list[str] = field(default_factory=list)
     metrics: list[MetricConfig] = field(default_factory=list)
+    gate_slices: bool = False
 
     def validate(self) -> "Config":
         def number(v):
@@ -45,6 +46,10 @@ class Config:
             raise EvalGateError("min_examples must be an integer of at least 2")
         if not isinstance(self.slices, list) or not all(isinstance(s, str) for s in self.slices):
             raise EvalGateError("slices must be a list of names")
+        if not isinstance(self.gate_slices, bool) or (self.gate_slices and not self.slices):
+            raise EvalGateError("gate_slices must be boolean and requires slices when enabled")
+        if len(set(self.slices)) != len(self.slices):
+            raise EvalGateError("a slice is listed twice in the config")
         names = [m.name for m in self.metrics]
         if len(names) != len(set(names)):
             raise EvalGateError("a metric is listed twice in the config")

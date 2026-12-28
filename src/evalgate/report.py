@@ -30,7 +30,7 @@ def to_markdown(result: dict) -> str:
         lines.append("| " + " | ".join([_md(r["name"]) + _arrow(r), *_cells(r),
                                          f"{r['margin']:g}", verdict]) + " |")
     if result["slices"]:
-        lines += ["", "### Slices (informational)", "",
+        lines += ["", "### Slices" if s.get("gate_slices") else "### Slices (informational)", "",
                   "| Metric | Slice | n | Baseline | Candidate | Improvement | Interval | Adjusted p | Flag |",
                   "|---|---|---:|---:|---:|---:|---|---:|---|"]
         for r in result["slices"]:
@@ -79,7 +79,9 @@ def to_html(result: dict) -> str:
                       for r in result["metrics"])
     slices = ""
     if result["slices"]:
-        slices = "<h2>Slices</h2><p>Informational only. They do not change the verdict.</p>" + _table(
+        note = ("Slices of gated metrics affect the verdict." if s.get("gate_slices")
+                else "Informational only. They do not change the verdict.")
+        slices = f"<h2>Slices</h2><p>{note}</p>" + _table(
             ["Metric", "Slice", "n", "Baseline", "Candidate", "Improvement", "Interval", "Adjusted p", "Flag"],
             [[escape(r["metric"]), escape(f"{r['slice']}={r['value']}"), str(r["n"]), *_cells(r),
               r["flag"]] for r in result["slices"]])

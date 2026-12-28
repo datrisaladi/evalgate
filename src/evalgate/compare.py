@@ -91,14 +91,18 @@ def compare(baseline: dict, candidate: dict, cfg: Config) -> dict:
 
     # FAIL needs any one metric to regress, so gated p-values are Holm adjusted.
     # PASS needs every metric to pass, which needs no correction.
-    gated = [r for r in results if r["gate"]]
+    slices = _slices(baseline, ids, metrics, values, cfg)
+    checks = results + [r for r in slices if r.get("gate")]
+    gated = [r for r in checks if r["gate"]]
     for r, p in zip(gated, stats.holm([r["p_value"] for r in gated])):
         r["p_adjusted"] = p
-    for r in results:
+    for r in checks:
         r.setdefault("p_adjusted", r["p_value"])
         r["verdict"] = stats.decide(r["improvement"], r["ci_low"], r["p_adjusted"], r["margin"],
                                     cfg.alpha, r["n"], cfg.min_examples)
         r["reason"] = _reason(r, cfg)
+        if "slice" in r:
+            r["flag"] = r["verdict"]
 
     verdicts = {r["verdict"] for r in gated}
     verdict = next(v for v in ("FAIL", "INCONCLUSIVE", "PASS") if v in verdicts)
@@ -107,19 +111,29 @@ def compare(baseline: dict, candidate: dict, cfg: Config) -> dict:
         "reason": " ".join(r["reason"] for r in gated if r["verdict"] == verdict),
         "n_examples": len(ids),
         "settings": {"alpha": cfg.alpha, "margin": cfg.margin, "resamples": cfg.resamples,
-                     "seed": cfg.seed, "min_examples": cfg.min_examples},
+                     "seed": cfg.seed, "min_examples": cfg.min_examples, "gate_slices": cfg.gate_slices},
         "metrics": results,
-        "slices": _slices(baseline, ids, metrics, values, cfg),
+        "slices": slices,
     }
 
 
 def _slices(baseline, ids, metrics, values, cfg) -> list[dict]:
-    """Per-slice estimates. Informational: they never change the verdict."""
+    """Only explicitly enabled slices of gated metrics participate in the joint test."""
     out = []
     for key in cfg.slices:
         groups: dict[str, list[str]] = {}
+        label_types = set()
         for i in ids:
-            groups.setdefault(str(baseline[i][0].get("slices", {}).get(key, "(none)")), []).append(i)
+            labels = baseline[i][0].get("slices", {})
+            if cfg.gate_slices and (key not in labels or labels[key] is None):
+                raise EvalGateError(f"missing gated slice '{key}' for id {i!r}")
+            if cfg.gate_slices:
+                value = labels[key]
+                label_types.add(type(value))
+                if (type(value) not in (str, int, bool) or len(label_types) > 1
+                        or (isinstance(value, str) and not value.strip())):
+                    raise EvalGateError(f"gated slice '{key}' needs consistent, nonempty string, integer or boolean labels")
+            groups.setdefault(str(labels.get(key, "(none)")), []).append(i)
         if set(groups) == {"(none)"}:
             raise EvalGateError(f"slice '{key}' is not present in any example")
         for m in metrics:
@@ -128,7 +142,13 @@ def _slices(baseline, ids, metrics, values, cfg) -> list[dict]:
             for value, members in sorted(groups.items()):
                 r = _analyse(base, cand, members, m, kind, cfg, f"{m.name}/{key}/{value}")
                 r.update(metric=m.name, slice=key, value=value)
+                if cfg.gate_slices and m.gate:
+                    r.update(gate=True, name=f"{m.name} [{key}={value}]",
+                             margin=cfg.margin if m.margin is None else m.margin)
                 rows.append(r)
+            if cfg.gate_slices and m.gate:
+                out.extend(rows)
+                continue
             for r, p in zip(rows, stats.holm([r["p_value"] for r in rows])):
                 r["p_adjusted"] = p
                 r["flag"] = "regressed" if r["improvement"] < 0 and p < cfg.alpha else ""
